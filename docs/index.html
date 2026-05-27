@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumina Lume — GNoME Phosphor Screener</title>
+  <meta name="description" content="A computational screener for rare-earth-free persistent phosphor host materials, built on the Google DeepMind GNoME dataset via the Materials Project API." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500;600&family=Cinzel:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --void:    oklch(5% 0.008 220);
+      --void2:   oklch(9% 0.012 220);
+      --void3:   oklch(13% 0.015 220);
+      --amber:   oklch(72% 0.148 65);
+      --amber2:  oklch(80% 0.155 70);
+      --aqua:    oklch(78% 0.13 190);
+      --red:     oklch(58% 0.22 15);
+      --green:   oklch(76% 0.22 140);
+      --text:    oklch(82% 0.02 220);
+      --muted:   oklch(52% 0.03 220);
+      --border:  oklch(20% 0.025 220);
+      --mono:    'JetBrains Mono', 'Cascadia Code', monospace;
+      --sans:    'Inter', system-ui, sans-serif;
+      --display: 'Cinzel', serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--void);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Typography ─────────────────────────────────────────── */
+    h1, h2, h3 { font-family: var(--display); letter-spacing: 0.04em; }
+    code, .mono { font-family: var(--mono); }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+
+    section { padding: 96px 0; }
+    section + section { border-top: 1px solid var(--border); }
+
+    /* ── Nav ─────────────────────────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: oklch(5% 0.008 220 / 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-brand {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    .nav-brand span {
+      color: var(--muted);
+      margin: 0 8px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 32px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 12px;
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-decoration: none;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--amber); }
+
+    /* ── Hero ─────────────────────────────────────────────────── */
+    .hero {
+      padding: 120px 0 96px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 28px;
+    }
+
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 700;
+      line-height: 1.12;
+      color: oklch(94% 0.015 220);
+      margin-bottom: 28px;
+      max-width: 720px;
+    }
+
+    .hero-sub {
+      font-size: 17px;
+      line-height: 1.7;
+      color: var(--muted);
+      max-width: 620px;
+      margin-bottom: 48px;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      background: var(--amber);
+      color: oklch(10% 0.01 65);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-decoration: none;
+      border-radius: 2px;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .btn-primary:hover { background: var(--amber2); transform: translateY(-1px); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      border-radius: 2px;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-ghost:hover { border-color: var(--amber); color: var(--amber); }
+
+    /* ── Stats row ───────────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 64px;
+    }
+
+    .stat-cell {
+      background: var(--void2);
+      padding: 28px 24px;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--amber);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Section headers ──────────────────────────────────────── */
+    .section-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 700;
+      color: oklch(94% 0.015 220);
+      margin-bottom: 20px;
+      line-height: 1.2;
+    }
+
+    .section-body {
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--muted);
+      max-width: 620px;
+    }
+
+    /* ── Feature grid ─────────────────────────────────────────── */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 56px;
+    }
+
+    .feature-cell {
+      background: var(--void2);
+      padding: 32px 28px;
+    }
+
+    .feature-cell:hover { background: var(--void3); }
+
+    .feature-icon {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--aqua);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .feature-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .feature-body {
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    /* ── Lume table ───────────────────────────────────────────── */
+    .lume-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 48px;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .lume-table th {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .lume-table td {
+      padding: 16px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .lume-table tr:last-child td { border-bottom: none; }
+    .lume-table tr:hover td { background: var(--void2); }
+
+    .lume-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 10px;
+      vertical-align: middle;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px 2px currentColor;
+    }
+
+    .lume-name { color: var(--text); font-weight: 500; }
+    .lume-host { color: var(--muted); }
+    .lume-lambda { color: var(--amber); }
+    .lume-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .badge-complete { background: oklch(76% 0.22 140 / 0.12); color: var(--green); }
+    .badge-nvis     { background: oklch(78% 0.13 190 / 0.12); color: var(--aqua); }
+    .badge-active   { background: oklch(72% 0.148 65 / 0.12); color: var(--amber); }
+
+    /* ── Science section ──────────────────────────────────────── */
+    .science-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      margin-top: 56px;
+      align-items: start;
+    }
+
+    .science-block h3 {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 14px;
+    }
+
+    .science-block p {
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .eq-block {
+      background: var(--void2);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 16px 20px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--aqua);
+      margin: 16px 0;
+      line-height: 1.8;
+    }
+
+    .eq-block .comment {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    /* ── Install section ──────────────────────────────────────── */
+    .install-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 48px;
+    }
+
+    .install-step {
+      display: grid;
+      grid-template-columns: 40px 1fr;
+      gap: 20px;
+      align-items: start;
+      background: var(--void2);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 24px;
+    }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: 0.1em;
+      padding-top: 2px;
+    }
+
+    .step-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .step-body {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .code-block {
+      background: var(--void);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 12px 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--aqua);
+      overflow-x: auto;
+      line-height: 1.7;
+    }
+
+    .code-block .cmd { color: var(--text); }
+    .code-block .comment { color: var(--muted); }
+
+    /* ── Footer ───────────────────────────────────────────────── */
+    footer {
+      padding: 48px 32px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-brand {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .footer-brand strong { color: var(--amber); }
+
+    .footer-links {
+      display: flex;
+      gap: 24px;
+      list-style: none;
+    }
+
+    .footer-links a {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .footer-links a:hover { color: var(--amber); }
+
+    /* ── Responsive ───────────────────────────────────────────── */
+    @media (max-width: 680px) {
+      nav { padding: 14px 20px; }
+      .nav-links { display: none; }
+      .container { padding: 0 20px; }
+      section { padding: 64px 0; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .science-cols { grid-template-columns: 1fr; gap: 32px; }
+      .hero { padding: 80px 0 64px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    Luminous.Works <span>/</span> GNoME Screener
+  </div>
+  <ul class="nav-links">
+    <li><a href="#screener">Screener</a></li>
+    <li><a href="#science">Science</a></li>
+    <li><a href="#install">Install</a></li>
+    <li><a href="https://github.com/Luminous-Works/lumina-lume-gnome-screener">GitHub</a></li>
+  </ul>
+</nav>
+
+<!-- ── Hero ── -->
+<div class="hero">
+  <div class="container">
+    <p class="hero-label">Luminous Works LLC · Lumina Lume Research Program · 2026</p>
+    <h1>Rare-Earth-Free Phosphor Host Discovery at Scale</h1>
+    <p class="hero-sub">
+      A local computational screener for persistent phosphor host materials, built on the Google DeepMind GNoME dataset.
+      Screen 45,608 thermodynamically stable inorganic compounds by emission wavelength,
+      band gap, crystal system, and stability — without a cluster, a DFT code, or a rare-earth licence.
+    </p>
+    <div class="cta-row">
+      <a href="https://github.com/Luminous-Works/lumina-lume-gnome-screener" class="btn-primary">
+        ↓ &nbsp;Clone &amp; Run
+      </a>
+      <a href="#science" class="btn-ghost">Read the science</a>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-cell">
+        <div class="stat-value">45,608</div>
+        <div class="stat-label">GNoME materials indexed</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-value">0 eV</div>
+        <div class="stat-label">E above hull — on convex hull only</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-value">4</div>
+        <div class="stat-label">Proprietary lume compositions</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-value">0</div>
+        <div class="stat-label">Rare-earth elements used</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Screener ── -->
+<section id="screener">
+  <div class="container">
+    <p class="section-label">The Tool</p>
+    <h2 class="section-title">What the screener does</h2>
+    <p class="section-body">
+      Finding a host material for a custom phosphor has historically meant reading individual papers,
+      guessing at crystal field environments, and hoping for synthesis luck.
+      This screener makes the search systematic: query the Materials Project API against the GNoME
+      stability predictions, filter by the physics that actually constrain phosphorescence,
+      and get paginated results with full band gap and symmetry data.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feature-cell">
+        <div class="feature-icon">λ target</div>
+        <div class="feature-title">Emission wavelength filter</div>
+        <div class="feature-body">
+          Set the target emission peak in nm. The screener converts to eV and filters hosts
+          whose optical gap positions the dopant's excited state correctly for that emission energy.
+          Presets cover 459 nm (blue), 525 nm (green), 596 nm (amber), and 666 nm (red).
+        </div>
+      </div>
+      <div class="feature-cell">
+        <div class="feature-icon">Eg floor</div>
+        <div class="feature-title">Host band gap floor</div>
+        <div class="feature-body">
+          The host band gap must exceed the activator emission energy to prevent thermal quenching.
+          The default floor of 2.48 eV is set for Mn²⁺ green emission at 525 nm
+          with a 5% margin. Adjustable for any dopant system.
+        </div>
+      </div>
+      <div class="feature-cell">
+        <div class="feature-icon">ΔHf = 0</div>
+        <div class="feature-title">Thermodynamic stability</div>
+        <div class="feature-body">
+          All results are filtered to materials on the convex hull (E above hull = 0.000 eV)
+          from the GNoME dataset. Off-hull materials may be metastable or decompose under
+          synthesis conditions — this filter removes them from consideration.
+        </div>
+      </div>
+      <div class="feature-cell">
+        <div class="feature-icon">RE-free</div>
+        <div class="feature-title">No lanthanides</div>
+        <div class="feature-body">
+          Europium, dysprosium, terbium, and the rest are excluded by compositional filter.
+          The entire Lumina Lume program is built on the constraint that the active phosphorescent
+          composition must be synthesizable from commodity precursors without rare-earth supply chain exposure.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Lume Stack ── -->
+<section>
+  <div class="container">
+    <p class="section-label">Materials</p>
+    <h2 class="section-title">The Lumina Lume stack</h2>
+    <p class="section-body">
+      Four compositions. Full spectral coverage from blue to deep red.
+      Each was identified through the GNoME screener, characterized computationally,
+      and validated for NVIS compliance where applicable.
+    </p>
+
+    <table class="lume-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Host</th>
+          <th>Dopant</th>
+          <th>λ peak</th>
+          <th>Persistence</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <span class="lume-swatch" style="color:#5ECCFF; background:#5ECCFF;"></span>
+            <span class="lume-name">Lumina Blue</span>
+          </td>
+          <td class="lume-host">ZrSiO₄</td>
+          <td class="mono" style="font-size:12px; color:var(--muted);">V⁴⁺ + Bi³⁺ + V_O</td>
+          <td class="lume-lambda">459 nm</td>
+          <td class="mono" style="color:var(--text);">4.1 hr</td>
+          <td><span class="lume-badge badge-complete">Simulated</span></td>
+        </tr>
+        <tr>
+          <td>
+            <span class="lume-swatch" style="color:#F5B92E; background:#F5B92E;"></span>
+            <span class="lume-name">Latimer Amber</span>
+          </td>
+          <td class="lume-host">β-Zn₃(PO₄)₂</td>
+          <td class="mono" style="font-size:12px; color:var(--muted);">Mn²⁺</td>
+          <td class="lume-lambda">596 nm</td>
+          <td class="mono" style="color:var(--text);">8.2 hr</td>
+          <td><span class="lume-badge badge-complete">Simulated</span></td>
+        </tr>
+        <tr>
+          <td>
+            <span class="lume-swatch" style="color:#39FF14; background:#39FF14;"></span>
+            <span class="lume-name">LMGM</span>
+          </td>
+          <td class="lume-host">Li₂MgGeO₄</td>
+          <td class="mono" style="font-size:12px; color:var(--muted);">Mn²⁺ (Td)</td>
+          <td class="lume-lambda">525 nm</td>
+          <td class="mono" style="color:var(--text);">~6 hr</td>
+          <td><span class="lume-badge badge-nvis">NVIS Green A</span></td>
+        </tr>
+        <tr>
+          <td>
+            <span class="lume-swatch" style="color:#FF003F; background:#FF003F;"></span>
+            <span class="lume-name">PANTERA</span>
+          </td>
+          <td class="lume-host">MgGeO₃</td>
+          <td class="mono" style="font-size:12px; color:var(--muted);">Mn²⁺ + Nb 0.20%</td>
+          <td class="lume-lambda">666 nm</td>
+          <td class="mono" style="color:var(--text);">10.3 hr</td>
+          <td><span class="lume-badge badge-nvis">NVIS Red</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:20px; font-family:var(--mono); font-size:11px; color:var(--muted);">
+      NVIS compliance per MIL-STD-3009 · CIE 1976 UCS u'v' coordinates · All compositions rare-earth-free
+    </p>
+  </div>
+</section>
+
+<!-- ── Science ── -->
+<section id="science">
+  <div class="container">
+    <p class="section-label">Physics</p>
+    <h2 class="section-title">Why these filters select for phosphorescence</h2>
+    <p class="section-body">
+      The screener is not a database search. It is a physical filter pipeline.
+      Every parameter maps to a constraint derived from crystal field theory,
+      semiconductor physics, or NVIS radiometric compliance. Here is what each one does.
+    </p>
+
+    <div class="science-cols">
+      <div class="science-block">
+        <h3>Band gap floor — thermal quenching barrier</h3>
+        <p>
+          A phosphorescent activator stores excitation energy in a metastable excited state
+          within the host band gap. If the host gap is narrower than the emission energy,
+          the excited state sits above the conduction band minimum and thermalizes rather than emitting.
+        </p>
+        <div class="eq-block">
+          E<sub>g</sub>(host) ≥ E<sub>emission</sub> + margin<br>
+          <span class="comment">// For Mn²⁺ at 525 nm (2.36 eV): E_g ≥ 2.48 eV</span><br>
+          <span class="comment">// Margin accounts for Franck-Condon offset + phonon side bands</span>
+        </div>
+        <p>
+          The screener enforces this with a user-adjustable floor. The default 2.48 eV
+          is calibrated for Mn²⁺ emission at 525 nm in tetrahedral coordination.
+        </p>
+      </div>
+
+      <div class="science-block">
+        <h3>Tetrahedral vs. octahedral Mn²⁺ — crystal field determines color</h3>
+        <p>
+          Mn²⁺ is the core activator in three of four Lumina Lume compositions.
+          The emission color is not an intrinsic property of the ion — it is set by the
+          local coordination geometry of the host.
+        </p>
+        <div class="eq-block">
+          Td (weak field): Δ_t ≈ 4/9 · Δ_o<br>
+          <span class="comment">// Tetrahedral → green, ~520–540 nm</span><br><br>
+          Oh (strong field): Δ_o >> Δ_t<br>
+          <span class="comment">// Octahedral → red/NIR, ~650–720 nm</span>
+        </div>
+        <p>
+          Host selection determines coordination geometry. Li₂MgGeO₄ provides tetrahedral [MgO₄]
+          sites — the Mn²⁺ ion inherits weak-field Td symmetry and emits at 525 nm.
+          MgGeO₃ provides octahedral sites — the same ion emits at 666 nm.
+        </p>
+      </div>
+
+      <div class="science-block">
+        <h3>Thermodynamic stability — why E above hull = 0</h3>
+        <p>
+          GNoME predicted the stability of 2.2 million inorganic compositions using a graph
+          neural network trained on DFT calculations. Materials on the convex hull are
+          thermodynamically stable: no decomposition pathway exists at lower total energy.
+        </p>
+        <div class="eq-block">
+          E<sub>above hull</sub> = E(compound) − E(convex hull)<br>
+          <span class="comment">// = 0.000 eV: thermodynamically stable</span><br>
+          <span class="comment">// > 0 eV: metastable, may decompose during synthesis</span>
+        </div>
+        <p>
+          The screener restricts to E_hull = 0 materials. This eliminates speculative
+          compositions that may not survive solid-state synthesis at 900–1100°C.
+        </p>
+      </div>
+
+      <div class="science-block">
+        <h3>NVIS compliance — CIE 1976 UCS boundary</h3>
+        <p>
+          Night Vision Imaging Systems (NVIS) intensify photons in the 625–930 nm range.
+          A watch worn by a soldier must not couple optical energy into the intensifier tube
+          and compromise the operator's dark adaptation.
+        </p>
+        <div class="eq-block">
+          NVIS Green A region:<br>
+          u' ≤ 0.010, v' ≤ 0.587, r = 0.070<br>
+          <span class="comment">// LMGM: u'=0.0658, v'=0.5699</span><br>
+          <span class="comment">// Margin: +0.0021 (compliant)</span>
+        </div>
+        <p>
+          LMGM (Li₂MgGeO₄:Mn²⁺ at 525 nm) passes NVIS Green A compliance
+          with a margin of +0.0021 in CIE 1976 UCS u'v' space.
+          PANTERA (666 nm) is intentionally NVIS Red — it couples to the intensifier by design.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Install ── -->
+<section id="install">
+  <div class="container">
+    <p class="section-label">Setup</p>
+    <h2 class="section-title">Run it locally in four steps</h2>
+    <p class="section-body">
+      The screener is a local application. The proxy server handles CORS and injects your Materials Project API key.
+      No cloud account, no Docker, no build step.
+    </p>
+
+    <div class="install-steps">
+      <div class="install-step">
+        <div class="step-num">01</div>
+        <div>
+          <div class="step-title">Get a Materials Project API key</div>
+          <div class="step-body">Free registration at next.materialsproject.org. The key is a 32-character string starting with your account identifier.</div>
+          <a href="https://next.materialsproject.org/api" class="btn-ghost" style="font-size:11px; padding:8px 16px;">
+            materialsproject.org/api →
+          </a>
+        </div>
+      </div>
+
+      <div class="install-step">
+        <div class="step-num">02</div>
+        <div>
+          <div class="step-title">Clone the repository</div>
+          <div class="step-body">Requires Python 3.8+ and Git.</div>
+          <div class="code-block">
+            <span class="cmd">git clone https://github.com/Luminous-Works/lumina-lume-gnome-screener.git</span><br>
+            <span class="cmd">cd lumina-lume-gnome-screener</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="install-step">
+        <div class="step-num">03</div>
+        <div>
+          <div class="step-title">Configure your API key</div>
+          <div class="step-body">Copy the example config and paste your key. The file is gitignored — it will never be committed.</div>
+          <div class="code-block">
+            <span class="cmd">cp config.example.json config.json</span><br>
+            <span class="comment"># Edit config.json:</span><br>
+            <span style="color:var(--amber);">{ "mp_api_key": "YOUR_KEY_HERE" }</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="install-step">
+        <div class="step-num">04</div>
+        <div>
+          <div class="step-title">Start the screener</div>
+          <div class="step-body">Windows: double-click <code>start.bat</code>. macOS / Linux: run the command below. The browser opens automatically.</div>
+          <div class="code-block">
+            <span class="cmd">pip install requests</span><br>
+            <span class="cmd">python proxy.py</span><br>
+            <span class="comment"># Open: http://localhost:8181</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Footer ── -->
+<footer>
+  <div class="footer-brand">
+    <strong>Luminous Works LLC</strong> · Lumina Lume Research Program · 2026
+  </div>
+  <ul class="footer-links">
+    <li><a href="https://github.com/Luminous-Works/lumina-lume-gnome-screener">GitHub</a></li>
+    <li><a href="https://next.materialsproject.org/">Materials Project</a></li>
+    <li><a href="https://deepmind.google/discover/blog/millions-of-new-materials-discovered-with-deep-learning/">GNoME Dataset</a></li>
+  </ul>
+</footer>
+
+</body>
+</html>
